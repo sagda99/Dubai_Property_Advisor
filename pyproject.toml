@@ -1,0 +1,14 @@
+[project]
+name = "dubai-property-advisor"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "pydantic",
+    "openai",
+    "clickhouse-connect",
+    "python-dotenv",
+]
+
+[tool.vercel]
+entrypoint = "src.api.main:app"
