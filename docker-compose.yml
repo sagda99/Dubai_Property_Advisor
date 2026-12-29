@@ -1,0 +1,24 @@
+# docker compose up --build                    -> dashboard at http://localhost:8000
+# docker compose --profile local-llm up --build -> also runs Ollama (set LLM_BASE_URL=http://ollama:11434/v1)
+# docker compose --profile https up -d --build  -> adds Caddy with automatic HTTPS (see README)
+services:
+  app:
+    build: .
+    env_file: .env
+    ports: ["8000:8000"]
+    restart: unless-stopped
+  ollama:
+    image: ollama/ollama
+    profiles: ["local-llm"]
+    volumes: ["ollama:/root/.ollama"]
+    restart: unless-stopped
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data"]
+    depends_on: [app]
+    restart: unless-stopped
+volumes:
+  ollama:
+  caddy_data:

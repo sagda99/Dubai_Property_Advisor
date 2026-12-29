@@ -1,0 +1,8 @@
+pandas
+clickhouse-connect
+requests
+python-dotenv
+fastapi
+uvicorn
+pydantic
+openai

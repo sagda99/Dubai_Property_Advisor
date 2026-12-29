@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dubai Property Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f6f1e9;--card:#fffdf9;--ink:#1d2a33;--mut:#6b7780;--line:#e4dccf;--acc:#b5651d;--up:#1b7f4b;--down:#b3372f}
+@media (prefers-color-scheme:dark){:root{--bg:#14191d;--card:#1c2329;--ink:#ece6da;--mut:#98a4ad;--line:#2d373f;--acc:#e0954a;--up:#4fc486;--down:#ef7b72}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600;margin:0}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 90px}
+header p{color:var(--mut);margin:4px 0 22px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.kpi b{display:block;font:600 26px Georgia,serif;margin-top:2px}.kpi span,.kpi small{color:var(--mut);font-size:13px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.seg button,.tools input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);padding:6px 12px;cursor:pointer}
+.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
+.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tools input{border-radius:8px;cursor:text;width:230px}
+.chart{height:260px;position:relative}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);cursor:pointer;user-select:none}
+th.s{color:var(--acc)}tbody tr{cursor:pointer}tbody tr:hover{background:rgba(181,101,29,.08)}
+.up{color:var(--up)}.down{color:var(--down)}.flag{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--mut);margin-left:6px}
+.note{color:var(--mut);font-size:12.5px;margin-top:10px}
+#drawer{position:fixed;top:0;right:0;height:100%;width:min(520px,100%);background:var(--bg);border-left:1px solid var(--line);padding:20px;overflow-y:auto;transform:translateX(100%);transition:transform .25s;z-index:20}
+#drawer.open{transform:none}
+.x{float:right;background:none;border:0;font-size:24px;color:var(--ink);cursor:pointer}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.facts div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.facts small{display:block;color:var(--mut)}
+/* chat widget */
+#bubble{position:fixed;left:20px;bottom:20px;width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3);z-index:30;display:grid;place-items:center}
+#chat{position:fixed;left:0;top:0;bottom:0;width:min(350px,100%);background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;transform:translateX(-100%);transition:transform .25s;z-index:40}
+#chat.open{transform:none;box-shadow:6px 0 24px rgba(0,0,0,.2)}
+#chat header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+#chat header p{margin:0;color:var(--mut);font-size:12px}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:92%;padding:9px 12px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word}
+.m.u{align-self:flex-end;background:var(--acc);color:#fff}.m.a{align-self:flex-start;background:var(--bg);border:1px solid var(--line)}
+.chips{display:flex;flex-direction:column;gap:6px}.chips button{text-align:start;font:inherit;font-size:13px;background:none;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;cursor:pointer}
+#form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+#form input{flex:1;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px}
+#form button{border:0;border-radius:10px;background:var(--acc);color:#fff;padding:0 14px;cursor:pointer}
+#form button:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Dubai Property Dashboard</h1>
+    <p>Median sale prices, rents and yields by community, from Dubai Land Department open data. Individual listings are not included.</p>
+  </header>
+  <section class="kpis" id="kpis"></section>
+  <section class="card">
+    <div class="row"><h2>Dubai market over time</h2>
+      <div class="seg" id="mseg"><button class="on" data-k="price_median">Median price</button><button data-k="psf_median">Price / sqft</button><button data-k="n">Sales</button></div></div>
+    <div class="chart"><canvas id="mchart"></canvas></div>
+    <div class="note">The latest year may be partial.</div>
+  </section>
+  <section class="card" style="margin-top:16px">
+    <div class="row"><h2>Communities</h2><div class="tools"><input id="q" placeholder="Search community…"></div></div>
+    <div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
+    <div class="note">Click a column to sort and a row for details. Prices are medians in AED; yield is gross. Flagged rows have limited data.
+    <span id="attr"></span></div>
+  </section>
+</main>
+
+<aside id="drawer"><button class="x" onclick="closeDrawer()" aria-label="Close">×</button><div id="dbody"></div></aside>
+
+<button id="bubble" aria-label="Open chat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg></button>
+<aside id="chat">
+  <header><div><b>Property advisor</b><p>Ask in English or Arabic · العربية</p></div><button class="x" id="cx" aria-label="Close chat">×</button></header>
+  <div id="msgs"></div>
+  <form id="form"><input id="in" placeholder="Ask a question…" autocomplete="off" maxlength="1000"><button id="send">Send</button></form>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const nf = new Intl.NumberFormat("en-US", {maximumFractionDigits: 0});
+const num = v => v == null ? "–" : nf.format(v);
+const pct = v => v == null ? "–" : `<span class="${v >= 0 ? "up" : "down"}">${v > 0 ? "+" : ""}${v.toFixed(1)}%</span>`;
+const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+let market = [], mchart, sort = "price_median", desc = true, timer;
+const COLS = [["name","Community"],["price_median","Median price"],["psf_median","Price / sqft"],["psf_yoy","Sqft YoY"],
+              ["rent_median","Annual rent"],["yield_pct","Gross yield"],["n","Sales"]];
+
+function drawMarket(key = "price_median") {
+  mchart?.destroy();
+  const bar = key === "n";
+  mchart = new Chart($("#mchart"), {type: bar ? "bar" : "line",
+    data: {labels: market.map(r => r.year), datasets: [{data: market.map(r => r[key]), borderColor: css("--acc"),
+      backgroundColor: css("--acc"), tension: .25}]},
+    options: {maintainAspectRatio: false, plugins: {legend: {display: false}},
+      scales: {y: {ticks: {callback: v => nf.format(v)}}}}});
+}
+
+async function loadMarket() {
+  market = await get("/api/market");
+  const [a, b] = market.slice(-2);
+  const ch = (x, y) => y ? pct((x / y - 1) * 100) : "–";
+  $("#kpis").innerHTML = [
+    ["Median price, " + a.year, "AED " + num(a.price_median), ch(a.price_median, b.price_median) + " vs " + b.year],
+    ["Price per sqft", "AED " + num(a.psf_median), ch(a.psf_median, b.psf_median) + " vs " + b.year],
+    ["Registered sales", num(a.n), ch(a.n, b.n) + " vs " + b.year]
+  ].map(([l, v, s]) => `<div class="card kpi"><span>${l}</span><b>${v}</b><small>${s}</small></div>`).join("");
+  drawMarket();
+}
+
+async function loadTable() {
+  $("#head").innerHTML = COLS.map(([k, l]) =>
+    `<th data-k="${k}" class="${k === sort ? "s" : ""}">${l}${k === sort ? (desc ? " ↓" : " ↑") : ""}</th>`).join("");
+  const rows = await get(`/api/communities?sort=${sort}&desc=${desc}&search=${encodeURIComponent($("#q").value)}`);
+  $("#body").innerHTML = rows.map(r => `<tr data-n="${esc(r.name)}"><td>${esc(r.name)}${r.quality !== "ok" ? `<span class="flag">${esc(r.quality)}</span>` : ""}</td>
+    <td>${num(r.price_median)}</td><td>${num(r.psf_median)}</td><td>${pct(r.psf_yoy)}</td><td>${num(r.rent_median)}</td>
+    <td>${r.yield_pct == null ? "–" : r.yield_pct.toFixed(1) + "%"}</td><td>${num(r.n)}</td></tr>`).join("")
+    || `<tr><td colspan="7">No communities found.</td></tr>`;
+}
+
+$("#head").onclick = e => { const k = e.target.dataset.k; if (!k) return;
+  desc = k === sort ? !desc : k !== "name"; sort = k; loadTable(); };
+$("#body").onclick = e => { const tr = e.target.closest("tr"); if (tr?.dataset.n) openDrawer(tr.dataset.n); };
+$("#q").oninput = () => { clearTimeout(timer); timer = setTimeout(loadTable, 250); };
+$("#mseg").onclick = e => { if (!e.target.dataset.k) return;
+  document.querySelectorAll("#mseg button").forEach(b => b.classList.toggle("on", b === e.target)); drawMarket(e.target.dataset.k); };
+
+let dchart;
+async function openDrawer(name) {
+  $("#drawer").classList.add("open");
+  $("#dbody").innerHTML = "<p>Loading…</p>";
+  try {
+    const d = await get("/api/community?name=" + encodeURIComponent(name)), c = d.current;
+    if (!c) { $("#dbody").innerHTML = "<p>No data.</p>"; return; }
+    const fact = (l, v) => `<div><small>${l}</small>${v}</div>`;
+    $("#dbody").innerHTML = `<h2>${esc(c.name)}</h2>
+      <div class="facts">${fact("Median price", "AED " + num(c.price_median))}${fact("Price / sqft", num(c.psf_median))}
+      ${fact("Sqft price YoY", pct(c.psf_yoy))}${fact("Annual rent", "AED " + num(c.rent_median))}
+      ${fact("Gross yield", c.yield_pct == null ? "–" : c.yield_pct.toFixed(1) + "%")}${fact("Sales", num(c.n))}
+      ${fact("Off-plan share", c.offplan_share == null ? "–" : c.offplan_share.toFixed(0) + "%")}${fact("Top area", esc(c.top_area || "–"))}</div>
+      <div class="row"><b>Price per sqft by year</b></div><div class="chart" style="height:200px"><canvas id="dc"></canvas></div>
+      <div class="row" style="margin-top:14px"><b>By bedrooms</b></div>
+      <div class="wrap"><table><thead><tr><th>Type</th><th>Price</th><th>Rent</th><th>Yield</th><th>Sales</th></tr></thead><tbody>
+      ${d.bedrooms.map(b => `<tr><td>${esc(b.label)}${b.quality !== "ok" ? `<span class="flag">${esc(b.quality)}</span>` : ""}</td><td>${num(b.price_median)}</td>
+      <td>${num(b.rent_median)}</td><td>${b.yield_pct == null ? "–" : b.yield_pct.toFixed(1) + "%"}</td><td>${num(b.n)}</td></tr>`).join("")}
+      </tbody></table></div><div class="note">Median values. Yearly figures can be partial for the latest year.</div>`;
+    dchart?.destroy();
+    dchart = new Chart($("#dc"), {type: "line", data: {labels: d.yearly.map(r => r.year),
+      datasets: [{data: d.yearly.map(r => r.psf_median), borderColor: css("--acc"), tension: .25}]},
+      options: {maintainAspectRatio: false, plugins: {legend: {display: false}}}});
+  } catch { $("#dbody").innerHTML = "<p>Could not load this community.</p>"; }
+}
+const closeDrawer = () => $("#drawer").classList.remove("open");
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDrawer(); $("#chat").classList.remove("open"); } });
+
+// ---- chat widget ----
+const msgs = $("#msgs"), history = [];
+const say = (cls, text) => { const d = document.createElement("div"); d.className = "m " + cls; d.dir = "auto";
+  d.textContent = text; msgs.append(d); msgs.scrollTop = msgs.scrollHeight; return d; };
+const toggle = on => { $("#chat").classList.toggle("open", on); if (on) $("#in").focus(); };
+$("#bubble").onclick = () => toggle(true);
+$("#cx").onclick = () => toggle(false);
+say("a", "Hi! Ask me about prices, rents, yields or developers in Dubai. I use the dataset only, not live listings.\nمرحباً! اسألني بالعربية أو الإنجليزية.");
+const chips = document.createElement("div"); chips.className = "chips";
+["Which communities have the highest gross rental yields?", "Compare JVC and Dubai Marina over five years", "إيه المناطق اللي عندها أعلى عائد إيجاري؟"]
+  .forEach(t => { const b = document.createElement("button"); b.textContent = t; b.dir = "auto";
+    b.onclick = () => { $("#in").value = t; $("#form").requestSubmit(); }; chips.append(b); });
+msgs.append(chips);
+
+$("#form").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("#in").value.trim(); if (!q) return;
+  chips.remove(); $("#in").value = ""; $("#send").disabled = true;
+  say("u", q);
+  const wait = say("a", "Thinking… this can take a minute.");
+  try {
+    const r = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question: q, history: history.slice(-6)})});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.status);
+    wait.textContent = j.answer || "No answer returned.";
+    history.push({role: "user", content: q}, {role: "assistant", content: j.answer});
+  } catch (err) { wait.textContent = "Sorry, the advisor is unavailable right now. (" + err.message + ")"; }
+  $("#send").disabled = false; msgs.scrollTop = msgs.scrollHeight;
+};
+
+get("/api/meta").then(m => $("#attr").textContent = m.attribution).catch(() => {});
+loadMarket().catch(() => $("#kpis").innerHTML = '<div class="card">Could not load market data.</div>');
+loadTable().catch(() => $("#body").innerHTML = '<tr><td colspan="7">Could not load communities.</td></tr>');
+</script>
+</body>
+</html>
